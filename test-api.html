@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Test API Connection</title>
+    <style>
+        body {
+            font-family: system-ui, -apple-system, sans-serif;
+            max-width: 800px;
+            margin: 50px auto;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        button {
+            background: linear-gradient(to right, #2563eb, #14b8a6);
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: 600;
+        }
+        button:hover {
+            opacity: 0.9;
+        }
+        button:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+        }
+        .result {
+            margin-top: 20px;
+            padding: 15px;
+            border-radius: 8px;
+            white-space: pre-wrap;
+            font-family: monospace;
+            font-size: 14px;
+        }
+        .success {
+            background: #d1fae5;
+            border: 1px solid #6ee7b7;
+            color: #065f46;
+        }
+        .error {
+            background: #fee2e2;
+            border: 1px solid #fca5a5;
+            color: #991b1b;
+        }
+        .loading {
+            background: #dbeafe;
+            border: 1px solid #93c5fd;
+            color: #1e40af;
+        }
+        h1 {
+            color: #111;
+            margin-bottom: 10px;
+        }
+        p {
+            color: #666;
+            line-height: 1.6;
+        }
+        .step {
+            background: #fef3c7;
+            padding: 15px;
+            border-radius: 8px;
+            border: 1px solid #fbbf24;
+            margin: 20px 0;
+        }
+        .step h3 {
+            margin-top: 0;
+            color: #92400e;
+        }
+        .step ol {
+            margin: 10px 0;
+            padding-left: 20px;
+        }
+        .step li {
+            margin: 5px 0;
+            color: #78350f;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🩺 Healthcare Symptom Checker - API Test</h1>
+        <p>Click the button below to test your Edge Function and Gemini API configuration.</p>
+
+        <div class="step">
+            <h3>⚠️ Before Testing</h3>
+            <ol>
+                <li>Get your Gemini API key from <a href="https://aistudio.google.com/app/apikey" target="_blank">Google AI Studio</a></li>
+                <li>Go to <a href="https://supabase.com/dashboard" target="_blank">Supabase Dashboard</a></li>
+                <li>Navigate to: Project Settings → Edge Functions → Secrets</li>
+                <li>Add secret: Name = <code>GEMINI_API_KEY</code>, Value = your API key</li>
+                <li>Wait 30 seconds for the secret to propagate</li>
+            </ol>
+        </div>
+
+        <button id="testBtn" onclick="testAPI()">Test API Connection</button>
+
+        <div id="result"></div>
+    </div>
+
+    <script>
+        async function testAPI() {
+            const btn = document.getElementById('testBtn');
+            const resultDiv = document.getElementById('result');
+
+            btn.disabled = true;
+            resultDiv.className = 'result loading';
+            resultDiv.textContent = '⏳ Testing API connection...\n\nSending test symptoms to Edge Function...';
+
+            try {
+                const apiUrl = 'https://roxybpweoemkhtkqrenb.supabase.co/functions/v1/analyze-symptoms';
+                const apiKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJveHlicHdlb2Vta2h0a3FyZW5iIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTk5MjkwMjcsImV4cCI6MjA3NTUwNTAyN30.7HgAkcEaerGQ8AKOSjhvh-jUpoTn-PNHhGcu41eBj2M';
+
+                const response = await fetch(apiUrl, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${apiKey}`,
+                    },
+                    body: JSON.stringify({
+                        symptoms: 'fever, headache, and body aches for 2 days',
+                        sessionId: 'test_' + Date.now(),
+                    }),
+                });
+
+                const data = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(data.error || `HTTP ${response.status}: ${response.statusText}`);
+                }
+
+                resultDiv.className = 'result success';
+                resultDiv.textContent = '✅ SUCCESS!\n\n' +
+                    'Your Edge Function and Gemini API are working correctly!\n\n' +
+                    'Response:\n' + JSON.stringify(data, null, 2);
+
+            } catch (error) {
+                resultDiv.className = 'result error';
+
+                let errorMessage = '❌ TEST FAILED\n\n';
+                errorMessage += 'Error: ' + error.message + '\n\n';
+
+                if (error.message.includes('Gemini API key not configured')) {
+                    errorMessage += '🔧 FIX:\n';
+                    errorMessage += '1. Go to https://aistudio.google.com/app/apikey\n';
+                    errorMessage += '2. Create/copy your API key\n';
+                    errorMessage += '3. Go to Supabase Dashboard → Edge Functions → Secrets\n';
+                    errorMessage += '4. Add: GEMINI_API_KEY = [your key]\n';
+                    errorMessage += '5. Wait 30 seconds and try again';
+                } else if (error.message.includes('Failed to fetch')) {
+                    errorMessage += '🔧 POSSIBLE CAUSES:\n';
+                    errorMessage += '- Network connectivity issue\n';
+                    errorMessage += '- CORS policy (shouldn\'t happen with proper config)\n';
+                    errorMessage += '- Edge Function not deployed\n';
+                    errorMessage += '\nCheck browser console (F12) for more details';
+                } else if (error.message.includes('401')) {
+                    errorMessage += '🔧 FIX:\n';
+                    errorMessage += 'Invalid Gemini API key. Check your API key in Supabase secrets.';
+                } else {
+                    errorMessage += '🔧 TIP:\n';
+                    errorMessage += 'Open browser console (F12) for detailed error info.';
+                }
+
+                resultDiv.textContent = errorMessage;
+            } finally {
+                btn.disabled = false;
+            }
+        }
+    </script>
+</body>
+</html>
